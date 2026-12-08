@@ -1,0 +1,5 @@
+node_modules
+dist
+emotions/
+/set.json
+.genshin-emos-build/

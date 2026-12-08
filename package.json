@@ -1,0 +1,32 @@
+{
+    "name": "genshin-emos",
+    "version": "0.1.0",
+    "type": "module",
+    "scripts": {
+        "build": "bun src/build.ts",
+        "publish:check": "bun publish --dry-run",
+        "publish:package": "bun publish"
+    },
+    "files": [
+        "dist/index.js",
+        "dist/index.d.ts",
+        "dist/assets"
+    ],
+    "keywords": [
+        "astro"
+    ],
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "default": "./dist/index.js"
+        }
+    },
+    "publishConfig": {
+        "access": "public",
+        "registry": "https://git.lance.hk/api/packages/Lance/npm/"
+    },
+    "devDependencies": {
+        "@types/bun": "latest",
+        "typescript": "^7"
+    }
+}
