@@ -14,12 +14,6 @@ const gameDataUrl = "https://gitlab.com/Dimbreath/animegamedata2/-/raw/main";
 // HoYoLAB image IDs matched to game sprites from Ghost and Yatta.
 const gameIdsByImage: Readonly<Record<string, number | undefined>> =
     matchedGameIds;
-const preferredGameIdsBySlug = new Map([
-    ["let-me-see", 49002],
-    ["fainting", 49005],
-    ["sudden-appearance", 48009],
-    ["yummy", 47002],
-]);
 
 interface Selection {
     id: number;
@@ -51,7 +45,6 @@ interface HoYoLABResponse {
 
 interface EmotionSource {
     id: number;
-    gameId: number | undefined;
     slug: string | undefined;
     label: string | undefined;
     url: string;
@@ -314,7 +307,6 @@ async function resolveSources(
 
             return {
                 id,
-                gameId,
                 slug: slug || undefined,
                 label,
                 url: url.href,
@@ -340,21 +332,7 @@ async function resolveSources(
         if (group.length === 1) {
             continue;
         }
-        if (selection !== undefined) {
-            const ids = group.map(({ id }) => id).join(", ");
-            throw new Error(
-                `Slug "${slug}" is shared by emotions ${ids}. Set a slug override.`,
-            );
-        }
-        const preferredGameId = preferredGameIdsBySlug.get(slug);
-        const preferred =
-            preferredGameId === undefined
-                ? undefined
-                : group.find((source) => source.gameId === preferredGameId);
         for (const source of group) {
-            if (source === preferred) {
-                continue;
-            }
             let alias = `${slug}-${source.id}`;
             while (usedSlugs.has(alias)) {
                 alias += `-${source.id}`;

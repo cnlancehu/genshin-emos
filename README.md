@@ -18,7 +18,7 @@ Image IDs combine the HoYoLAB set number with the image's position in that set. 
 
 Labels are linked through image matching. HoYoLAB images were compared with in-game sprites using pixel similarity, and uncertain matches were reviewed manually. The build uses the resulting mapping to look up each label in the game's English TextMap.
 
-English labels can repeat. The default build uses image IDs to distinguish duplicate slugs. Some images have a preferred alias. For example, `Let me see!` is available as `let-me-see` for image `49011` and `let-me-see-6002` for image `6002`.
+English labels can repeat. When multiple images share a slug, each alias includes its image ID. For example, the two `Let me see!` images use `let-me-see-49011` and `let-me-see-6002`.
 
 ### Astro examples
 
@@ -27,7 +27,7 @@ English labels can repeat. The default build uses image IDs to distinguish dupli
 import { Image } from "astro:assets";
 import { getEmotion } from "genshin-emos";
 
-const letMeSee = getEmotion("let-me-see"); // Also getEmotion(49011)
+const letMeSee = getEmotion("let-me-see-49011"); // Also getEmotion(49011)
 const sweating = getEmotion(53007); // Also getEmotion("sweating-53007")
 ---
 
