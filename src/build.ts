@@ -1,5 +1,6 @@
-import { cp, mkdir, rename, rm } from "node:fs/promises";
+import { cp, mkdir, readdir, rename, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import matchedGameIds from "./hoyolab-game-ids.json";
 
 const root = resolve(import.meta.dir, "..");
 const dist = join(root, "dist");
@@ -9,6 +10,16 @@ const selectionPath = join(root, "emotions.selection.json");
 const hoyolabApi =
     "https://bbs-api-os.hoyolab.com/community/pendant/wapi/pendant/list?last_id=0&page_size=999&series_id=70&type=3";
 const gameDataUrl = "https://gitlab.com/Dimbreath/animegamedata2/-/raw/main";
+
+// HoYoLAB image IDs matched to game sprites from Ghost and Yatta.
+const gameIdsByImage: Readonly<Record<string, number | undefined>> =
+    matchedGameIds;
+const preferredGameIdsBySlug = new Map([
+    ["let-me-see", 49002],
+    ["fainting", 49005],
+    ["sudden-appearance", 48009],
+    ["yummy", 47002],
+]);
 
 interface Selection {
     id: number;
@@ -22,19 +33,25 @@ interface EmotionConfig {
     contentTextMapHash?: number;
 }
 
+interface HoYoLABImage {
+    id?: string | number;
+    url: string;
+}
+
 interface HoYoLABResponse {
     retcode: number;
     message?: string;
     data?: {
         list: {
             title?: string;
-            details: { url: string }[];
+            details: HoYoLABImage[];
         }[];
     };
 }
 
 interface EmotionSource {
     id: number;
+    gameId: number | undefined;
     slug: string | undefined;
     label: string | undefined;
     url: string;
@@ -151,7 +168,7 @@ async function readCollections(responsePath?: string) {
         throw new Error(`Invalid HoYoLAB response from ${source}: ${error}`);
     }
 
-    const collections = new Map<number, { url: string }[]>();
+    const collections = new Map<number, HoYoLABImage[]>();
     for (const collection of response.data.list) {
         const title = collection?.title;
         if (typeof title !== "string") {
@@ -213,12 +230,10 @@ async function resolveSources(
                 return images.flatMap((image, offset) => {
                     const index = offset + 1;
                     const id = setID * 1000 + index;
-                    const config = configsById.get(id);
                     if (
                         !image?.url ||
                         index >= 1000 ||
-                        !isPositiveInteger(id) ||
-                        (config && config.setID !== setID)
+                        !isPositiveInteger(id)
                     ) {
                         return [];
                     }
@@ -234,13 +249,12 @@ async function resolveSources(
 
     const sources = selected.map(
         ({ id, slug: override, index: indexOverride }) => {
-            const config = configsById.get(id);
-            const setID = config ? config.setID : Math.floor(id / 1000);
+            const setID = Math.floor(id / 1000);
             if (!isPositiveInteger(setID)) {
                 throw new Error(`Invalid setID ${setID} for emotion ${id}.`);
             }
 
-            // HoYoLAB details use one-based array positions for this mapping.
+            // Package IDs follow image positions within each HoYoLAB set.
             const index = indexOverride ?? id - setID * 1000;
             if (
                 !isPositiveInteger(index) ||
@@ -262,16 +276,27 @@ async function resolveSources(
                 url.searchParams.delete("x-oss-process");
             }
 
-            const hash = config?.contentTextMapHash;
+            const gameId =
+                image.id === undefined
+                    ? undefined
+                    : gameIdsByImage[String(image.id)];
+            const config =
+                gameId === undefined ? undefined : configsById.get(gameId);
+            const hash =
+                config?.setID === setID ? config.contentTextMapHash : undefined;
             const translation =
                 hash === undefined ? undefined : textMap[String(hash)];
             const label =
                 typeof translation === "string" && translation.trim()
                     ? translation
                     : undefined;
-            if (!config) {
+            if (gameId === undefined) {
                 console.warn(
-                    `Missing game metadata for emotion ${id}. Using HoYoLAB volume ${setID}, index ${index}.`,
+                    `No verified game match for emotion ${id} (HoYoLAB image ${image.id ?? "missing"}).`,
+                );
+            } else if (config?.setID !== setID) {
+                console.warn(
+                    `Missing game metadata for emotion ${id} (game ID ${gameId}, expected set ${setID}).`,
                 );
             } else if (label === undefined) {
                 console.warn(
@@ -287,7 +312,13 @@ async function resolveSources(
                 );
             }
 
-            return { id, slug: slug || undefined, label, url: url.href };
+            return {
+                id,
+                gameId,
+                slug: slug || undefined,
+                label,
+                url: url.href,
+            };
         },
     );
 
@@ -315,7 +346,15 @@ async function resolveSources(
                 `Slug "${slug}" is shared by emotions ${ids}. Set a slug override.`,
             );
         }
+        const preferredGameId = preferredGameIdsBySlug.get(slug);
+        const preferred =
+            preferredGameId === undefined
+                ? undefined
+                : group.find((source) => source.gameId === preferredGameId);
         for (const source of group) {
+            if (source === preferred) {
+                continue;
+            }
             let alias = `${slug}-${source.id}`;
             while (usedSlugs.has(alias)) {
                 alias += `-${source.id}`;
@@ -463,6 +502,48 @@ export declare function getEmotion<Key extends EmotionId | EmotionName>(key: Key
     };
 }
 
+async function updatePackageEntries(next: string) {
+    const entries = ["index.js", "index.d.ts", ".sources.json"];
+    const originals = await Promise.all(
+        entries.map(async (name) => {
+            const file = Bun.file(join(dist, name));
+            const bytes = (await file.exists())
+                ? await file.arrayBuffer()
+                : undefined;
+            return { name, bytes };
+        }),
+    );
+    const started: typeof originals = [];
+    try {
+        for (const original of originals) {
+            started.push(original);
+            await Bun.write(
+                join(dist, original.name),
+                Bun.file(join(next, original.name)),
+            );
+        }
+    } catch (error) {
+        const restores = await Promise.allSettled(
+            started.map(({ name, bytes }) => {
+                const path = join(dist, name);
+                return bytes === undefined
+                    ? rm(path, { force: true })
+                    : Bun.write(path, bytes);
+            }),
+        );
+        const failures = restores.flatMap((result) =>
+            result.status === "rejected" ? [result.reason] : [],
+        );
+        if (failures.length > 0) {
+            throw new AggregateError(
+                [error, ...failures],
+                "Could not restore the previous package entries.",
+            );
+        }
+        throw error;
+    }
+}
+
 async function build(responsePath?: string) {
     const selection = await readSelection();
     const next = join(workDir, "dist");
@@ -521,6 +602,22 @@ async function build(responsePath?: string) {
             JSON.stringify(urls, null, 4) + "\n",
         );
 
+        const reused = emotions.filter((emotion) => emotion.reused).length;
+        if (reused === emotions.length) {
+            const currentAssets = await readdir(join(dist, "assets"));
+            const plannedAssets = new Set(emotions.map(({ file }) => file));
+            if (
+                currentAssets.length === plannedAssets.size &&
+                currentAssets.every((file) => plannedAssets.has(file))
+            ) {
+                await updatePackageEntries(next);
+                console.log(
+                    `Built ${emotions.length} emotions (${reused} reused, 0 downloaded).`,
+                );
+                return;
+            }
+        }
+
         let hadDist = false;
         try {
             await rename(dist, previous);
@@ -541,7 +638,6 @@ async function build(responsePath?: string) {
             throw error;
         }
 
-        const reused = emotions.filter((emotion) => emotion.reused).length;
         console.log(
             `Built ${emotions.length} emotions (${reused} reused, ${emotions.length - reused} downloaded).`,
         );

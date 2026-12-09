@@ -1,6 +1,6 @@
 # Genshin Emos
 
-An npm package for official Genshin Impact emotion images. Look up an emotion by its in-game ID or English slug. English labels are available when present in the game data.
+An npm package for official Genshin Impact emotion images. Look up an emotion by its image ID or English slug.
 
 **This is a public project intended for private use.** It is maintained primarily for my own projects, with no guarantees of compatibility, stability, or long-term support.
 
@@ -14,20 +14,31 @@ bun add genshin-emos --registry https://git.lance.hk/api/packages/Lance/npm/
 
 ## Usage
 
-Use the numeric ID to look up an emotion whose label and slug are `undefined`. Reading `src` lazily imports the image and requires a build tool with image import support.
+Image IDs combine the HoYoLAB set number with the image's position in that set. Use the numeric ID when the label and slug are `undefined`. Reading `src` lazily imports the image and requires a build tool with image import support.
 
-### Astro example
+Labels are linked through image matching. HoYoLAB images were compared with in-game sprites using pixel similarity, and uncertain matches were reviewed manually. The build uses the resulting mapping to look up each label in the game's English TextMap.
+
+English labels can repeat. The default build uses image IDs to distinguish duplicate slugs. Some images have a preferred alias. For example, `Let me see!` is available as `let-me-see` for image `49011` and `let-me-see-6002` for image `6002`.
+
+### Astro examples
 
 ```astro
 ---
 import { Image } from "astro:assets";
 import { getEmotion } from "genshin-emos";
 
-const { id, label, src } = getEmotion(54001);
+const letMeSee = getEmotion("let-me-see"); // Also getEmotion(49011)
+const sweating = getEmotion(53007); // Also getEmotion("sweating-53007")
 ---
 
-<Image {src} alt={label ?? `Genshin Impact emotion ${id}`} width={128} />
+<Image src={letMeSee.src} alt={letMeSee.label} width={128} />
+<Image src={sweating.src} alt={sweating.label} width={128} />
 ```
+
+<div style="display: flex">
+<img width="80" height="80" alt="49011" src="https://github.com/user-attachments/assets/3155a9eb-fbc3-4a45-8235-22035b889c9c" />
+<img width="80" height="80" alt="53007" src="https://github.com/user-attachments/assets/e225022e-b0a1-40b8-9d74-f77bb46c29e0" />
+</div>
 
 ## Building
 
