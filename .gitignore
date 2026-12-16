@@ -3,3 +3,7 @@ dist
 emotions/
 /set.json
 .genshin-emos-build/
+/Texture2D/
+/ExcelBinOutput/
+/TextMap/
+/.env.local
