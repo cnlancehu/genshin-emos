@@ -11,7 +11,7 @@ import { join, resolve } from "node:path";
 
 const root = resolve(import.meta.dir, "..");
 const dist = join(root, "dist");
-const workDir = join(root, ".genshin-emos-build");
+const workDir = join(root, ".paimons-paintings-build");
 const selectionPath = join(root, "emotions.selection.json");
 const gameDataUrl = "https://gitlab.com/Dimbreath/animegamedata2/-/raw/main";
 const pngSignature = Buffer.from("89504e470d0a1a0a", "hex");

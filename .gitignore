@@ -1,8 +1,7 @@
 node_modules
 dist
 emotions/
-/set.json
-.genshin-emos-build/
+.paimons-paintings-build/
 /Texture2D/
 /ExcelBinOutput/
 /TextMap/

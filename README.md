@@ -1,4 +1,4 @@
-# Genshin Emos
+# Paimon's Paintings
 
 An npm package for Genshin Impact emotion images extracted from the game. Look up an emotion by its in-game ID or English slug.
 
@@ -6,10 +6,16 @@ An npm package for Genshin Impact emotion images extracted from the game. Look u
 
 ## Installation
 
-As these packages are primarily intended for my own use, I host them on my self-hosted Git server for convenience.
+Add the `@lance` registry to your project's `.npmrc`.
+
+```ini
+@lance:registry=https://git.lance.hk/api/packages/Lance/npm/
+```
+
+Install the package with Bun.
 
 ```sh
-bun add genshin-emos --registry https://git.lance.hk/api/packages/Lance/npm/
+bun add @lance/paimons-paintings
 ```
 
 ## Usage
@@ -23,7 +29,7 @@ Use a unique slug such as `pleased-as-punch` directly. When multiple images shar
 ```astro
 ---
 import { Image } from "astro:assets";
-import { getEmotion } from "genshin-emos";
+import { getEmotion } from "@lance/paimons-paintings";
 
 const pleasedAsPunch = getEmotion("pleased-as-punch"); // Also getEmotion(53001)
 const letMeSee = getEmotion("let-me-see-49002"); // Also getEmotion(49002)

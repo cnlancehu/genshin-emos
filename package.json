@@ -1,5 +1,5 @@
 {
-    "name": "genshin-emos",
+    "name": "@lance/paimons-paintings",
     "version": "0.1.2",
     "type": "module",
     "scripts": {
@@ -27,6 +27,6 @@
     },
     "devDependencies": {
         "@types/bun": "latest",
-        "typescript": "^7"
+        "typescript": "^7.1.2"
     }
 }
